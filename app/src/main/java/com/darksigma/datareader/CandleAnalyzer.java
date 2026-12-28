@@ -169,6 +169,8 @@ public class CandleAnalyzer {
             int bestEnd = -1;
             int bestLength = 0;
             int bestBodyWidth = 0;
+            int bestBodyMinX = width;
+            int bestBodyMaxX = -1;
             int runStart = -1;
 
             for (int y = minY; y <= maxY + 1; y++) {
@@ -199,6 +201,19 @@ public class CandleAnalyzer {
                         }
                         bestBodyWidth = rowsMeasured == 0
                             ? 0 : widthTotal / rowsMeasured;
+
+                        bestBodyMinX = width;
+                        bestBodyMaxX = -1;
+                        for (int bodyY = runStart; bodyY < y; bodyY++) {
+                            if (rowMaxX[bodyY] >= rowMinX[bodyY]) {
+                                bestBodyMinX = Math.min(
+                                    bestBodyMinX, rowMinX[bodyY]
+                                );
+                                bestBodyMaxX = Math.max(
+                                    bestBodyMaxX, rowMaxX[bodyY]
+                                );
+                            }
+                        }
                     }
 
                     runStart = -1;
@@ -217,13 +232,27 @@ public class CandleAnalyzer {
 
                     int upperWick = 0;
                     for (int wickY = bestStart - 1; wickY >= minY; wickY--) {
-                        if (componentRows[wickY] <= 0) break;
+                        boolean connected = false;
+                        for (int wickX = bestBodyMinX; wickX <= bestBodyMaxX; wickX++) {
+                            if (mask[wickY * width + wickX] != 0) {
+                                connected = true;
+                                break;
+                            }
+                        }
+                        if (!connected) break;
                         upperWick++;
                     }
 
                     int lowerWick = 0;
                     for (int wickY = bestEnd + 1; wickY <= maxY; wickY++) {
-                        if (componentRows[wickY] <= 0) break;
+                        boolean connected = false;
+                        for (int wickX = bestBodyMinX; wickX <= bestBodyMaxX; wickX++) {
+                            if (mask[wickY * width + wickX] != 0) {
+                                connected = true;
+                                break;
+                            }
+                        }
+                        if (!connected) break;
                         lowerWick++;
                     }
 
