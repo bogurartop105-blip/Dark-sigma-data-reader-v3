@@ -5,6 +5,15 @@ import android.graphics.Color;
 
 public class CandleAnalyzer {
 
+    private static class Result {
+        int count;
+        int totalWidth;
+        int totalHeight;
+        int latestX;
+        int latestTop;
+        int latestBottom;
+    }
+
     public static String analyze(Bitmap bitmap) {
         if (bitmap == null) return "IMAGE NOT AVAILABLE";
 
@@ -13,18 +22,26 @@ public class CandleAnalyzer {
         int top = bitmap.getHeight() * 24 / 100;
         int bottom = bitmap.getHeight() * 63 / 100;
 
-        int[] red = detect(bitmap, left, right, top, bottom, true);
-        int[] green = detect(bitmap, left, right, top, bottom, false);
+        Result red = detect(bitmap, left, right, top, bottom, true);
+        Result green = detect(bitmap, left, right, top, bottom, false);
 
-        return "CHART CANDIDATES\n" +
-            "RED: " + red[0] + "\n" +
-            "GREEN: " + green[0] + "\n" +
-            "ROI: " + left + "-" + right +
-            " / " + top + "-" + bottom + "\n" +
-            "STATUS: EXPERIMENTAL - OHLC UNVERIFIED";
+        return "CANDLE GEOMETRY SCAN\n" +
+            "RED CANDIDATES: " + red.count + "\n" +
+            "GREEN CANDIDATES: " + green.count + "\n" +
+            "RED AVG W/H: " + average(red.totalWidth, red.count) +
+            "/" + average(red.totalHeight, red.count) + "\n" +
+            "GREEN AVG W/H: " + average(green.totalWidth, green.count) +
+            "/" + average(green.totalHeight, green.count) + "\n" +
+            "RED LAST X: " + red.latestX + "\n" +
+            "GREEN LAST X: " + green.latestX + "\n" +
+            "STATUS: GEOMETRY EXPERIMENTAL";
     }
 
-    private static int[] detect(
+    private static int average(int total, int count) {
+        return count == 0 ? 0 : total / count;
+    }
+
+    private static Result detect(
         Bitmap bitmap,
         int left,
         int right,
@@ -32,6 +49,8 @@ public class CandleAnalyzer {
         int bottom,
         boolean findRed
     ) {
+        Result result = new Result();
+
         int width = right - left;
         int[] minY = new int[width];
         int[] maxY = new int[width];
@@ -63,42 +82,46 @@ public class CandleAnalyzer {
             }
         }
 
-        int candidates = 0;
-        int start = -1;
-        int last = -1;
-        int highest = bottom;
-        int lowest = top;
-        int pixelCount = 0;
+        int i = 0;
 
-        for (int i = 0; i <= width; i++) {
-            boolean active = i < width && pixels[i] >= 2;
+        while (i < width) {
+            if (pixels[i] < 2) {
+                i++;
+                continue;
+            }
 
-            if (active) {
-                if (start == -1) {
-                    start = i;
-                    highest = bottom;
-                    lowest = top;
-                    pixelCount = 0;
-                }
+            int start = i;
+            int last = i;
+            int highest = minY[i];
+            int lowest = maxY[i];
+            int pixelCount = 0;
+            int activeColumns = 0;
 
+            while (i < width && pixels[i] >= 2) {
                 last = i;
                 highest = Math.min(highest, minY[i]);
                 lowest = Math.max(lowest, maxY[i]);
                 pixelCount += pixels[i];
+                activeColumns++;
+                i++;
+            }
 
-            } else if (start != -1) {
-                int candleWidth = last - start + 1;
-                int candleHeight = lowest - highest + 1;
+            int candleWidth = last - start + 1;
+            int candleHeight = lowest - highest + 1;
 
-                if (candleWidth >= 2 && candleWidth <= 24
-                    && candleHeight >= 6 && pixelCount >= 6) {
-                    candidates++;
-                }
+            if (candleWidth >= 3 && candleWidth <= 20
+                && candleHeight >= 8 && candleHeight <= 180
+                && activeColumns >= 3 && pixelCount >= 10) {
 
-                start = -1;
+                result.count++;
+                result.totalWidth += candleWidth;
+                result.totalHeight += candleHeight;
+                result.latestX = left + last;
+                result.latestTop = highest;
+                result.latestBottom = lowest;
             }
         }
 
-        return new int[]{candidates};
+        return result;
     }
 }
