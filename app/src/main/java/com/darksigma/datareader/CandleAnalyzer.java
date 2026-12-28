@@ -13,6 +13,7 @@ public class CandleAnalyzer {
         int totalBodyHeight;
         int latestX;
         int latestBodyHeight;
+        int latestBodyWidth;
         int latestUpperWick;
         int latestLowerWick;
     }
@@ -41,12 +42,16 @@ public class CandleAnalyzer {
             avg(green.totalHeight, green.count) + "\n" +
             "RED LAST X: " + red.latestX + "\n" +
             "GREEN LAST X: " + green.latestX + "\n" +
-            "RED BODY/WICKS: " +
+            "RED BODY H/W: " +
             red.latestBodyHeight + "/" +
+            red.latestBodyWidth + "\n" +
+            "RED WICKS U/L: " +
             red.latestUpperWick + "/" +
             red.latestLowerWick + "\n" +
-            "GREEN BODY/WICKS: " +
+            "GREEN BODY H/W: " +
             green.latestBodyHeight + "/" +
+            green.latestBodyWidth + "\n" +
+            "GREEN WICKS U/L: " +
             green.latestUpperWick + "/" +
             green.latestLowerWick + "\n" +
             "STATUS: EXPERIMENTAL - OHLC UNVERIFIED";
@@ -103,6 +108,11 @@ public class CandleAnalyzer {
             int maxY = -1;
             int pixelCount = 0;
             int[] componentRows = new int[height];
+            int[] rowMinX = new int[height];
+            int[] rowMaxX = new int[height];
+
+            java.util.Arrays.fill(rowMinX, width);
+            java.util.Arrays.fill(rowMaxX, -1);
 
             while (head < tail) {
                 int current = queue[head++];
@@ -115,6 +125,8 @@ public class CandleAnalyzer {
                 minY = Math.min(minY, y);
                 maxY = Math.max(maxY, y);
                 componentRows[y]++;
+                rowMinX[y] = Math.min(rowMinX[y], x);
+                rowMaxX[y] = Math.max(rowMaxX[y], x);
 
                 for (int dy = -1; dy <= 1; dy++) {
                     for (int dx = -1; dx <= 1; dx++) {
@@ -160,7 +172,9 @@ public class CandleAnalyzer {
 
             for (int y = minY; y <= maxY + 1; y++) {
                 boolean dense = y <= maxY &&
-                    componentRows[y] >= threshold;
+                    componentRows[y] >= threshold &&
+                    rowMaxX[y] >= rowMinX[y] &&
+                    (rowMaxX[y] - rowMinX[y] + 1) >= threshold;
 
                 if (dense && runStart == -1) {
                     runStart = y;
@@ -184,6 +198,21 @@ public class CandleAnalyzer {
                 if (left + maxX >= result.latestX) {
                     result.latestX = left + maxX;
                     result.latestBodyHeight = bestLength;
+
+                    int bodyWidthTotal = 0;
+                    int bodyRowsMeasured = 0;
+
+                    for (int bodyY = bestStart; bodyY <= bestEnd; bodyY++) {
+                        int rowWidth = rowMaxX[bodyY] - rowMinX[bodyY] + 1;
+                        if (rowWidth > 0) {
+                            bodyWidthTotal += rowWidth;
+                            bodyRowsMeasured++;
+                        }
+                    }
+
+                    result.latestBodyWidth = bodyRowsMeasured == 0
+                        ? 0 : bodyWidthTotal / bodyRowsMeasured;
+
                     result.latestUpperWick = bestStart - minY;
                     result.latestLowerWick = maxY - bestEnd;
                 }
