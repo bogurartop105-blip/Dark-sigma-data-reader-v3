@@ -31,8 +31,8 @@ public class CandleAnalyzer {
         return "2D CANDLE COMPONENT SCAN\n" +
             "RED COMPONENTS: " + red.count + "\n" +
             "GREEN COMPONENTS: " + green.count + "\n" +
-            "RED BODY FOUND: " + red.bodyCount + "\n" +
-            "GREEN BODY FOUND: " + green.bodyCount + "\n" +
+            "RED DENSE BODY CANDIDATES: " + red.bodyCount + "\n" +
+            "GREEN DENSE BODY CANDIDATES: " + green.bodyCount + "\n" +
             "RED AVG SIZE: " +
             avg(red.totalWidth, red.count) + "x" +
             avg(red.totalHeight, red.count) + "\n" +
@@ -150,7 +150,7 @@ public class CandleAnalyzer {
             result.totalHeight += componentHeight;
 
             int threshold = Math.max(
-                2, (componentWidth * 35 + 99) / 100
+                3, (componentWidth * 60 + 99) / 100
             );
 
             int bestStart = -1;
@@ -177,7 +177,7 @@ public class CandleAnalyzer {
                 }
             }
 
-            if (bestLength >= 3) {
+            if (bestLength >= 4 && bestLength * 100 >= componentHeight * 12) {
                 result.bodyCount++;
                 result.totalBodyHeight += bestLength;
 
