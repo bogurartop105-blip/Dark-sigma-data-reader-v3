@@ -270,8 +270,10 @@ public class CandleAnalyzer {
                     result.latestUpperWick = upperWick;
                     result.latestLowerWick = lowerWick;
 
-                    result.latestHighY = top + minY;
-                    result.latestLowY = top + maxY;
+                    result.latestHighY =
+                        top + bestStart - upperWick;
+                    result.latestLowY =
+                        top + bestEnd + lowerWick;
                     result.latestOpenY = top + (findRed ? bestStart : bestEnd);
                     result.latestCloseY = top + (findRed ? bestEnd : bestStart);
                 }
