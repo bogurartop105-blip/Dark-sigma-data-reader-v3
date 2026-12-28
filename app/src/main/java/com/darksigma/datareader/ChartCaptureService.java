@@ -209,11 +209,25 @@ public class ChartCaptureService extends Service {
             );
             String centerHex = String.format("#%06X", centerColor & 0xFFFFFF);
 
-            int[] colors = countChartColors(cropped);
+            int[] zones = countChartColors(cropped);
+            int totalRed = 0;
+            int totalGreen = 0;
+            StringBuilder zoneText = new StringBuilder();
+
+            for (int i = 0; i < 8; i++) {
+                int red = zones[i * 2];
+                int green = zones[i * 2 + 1];
+                totalRed += red;
+                totalGreen += green;
+                zoneText.append("Z").append(i + 1)
+                    .append(" R:").append(red)
+                    .append(" G:").append(green).append("\n");
+            }
 
             showScanResult(
-                "RED PIXELS: " + colors[0] + "\n" +
-                "GREEN PIXELS: " + colors[1] + "\n" +
+                "RED PIXELS: " + totalRed + "\n" +
+                "GREEN PIXELS: " + totalGreen + "\n" +
+                zoneText +
                 "CENTER PIXEL: " + centerHex + "\n" +
                 "CHART FRAME SAVED\n" +
                 image.getWidth() + " x " + image.getHeight() +
@@ -236,15 +250,17 @@ public class ChartCaptureService extends Service {
     }
 
     private int[] countChartColors(Bitmap bitmap) {
-        int red = 0;
-        int green = 0;
+        int[] zones = new int[16];
 
         int left = bitmap.getWidth() / 20;
         int right = bitmap.getWidth() * 19 / 20;
         int top = bitmap.getHeight() * 15 / 100;
         int bottom = bitmap.getHeight() * 80 / 100;
+        int zoneHeight = Math.max(1, (bottom - top) / 8);
 
         for (int y = top; y < bottom; y += 2) {
+            int zone = Math.min(7, (y - top) / zoneHeight);
+
             for (int x = left; x < right; x += 2) {
                 int color = bitmap.getPixel(x, y);
                 int r = Color.red(color);
@@ -252,13 +268,13 @@ public class ChartCaptureService extends Service {
                 int b = Color.blue(color);
 
                 if (r > 110 && r > g * 1.25 && r > b * 1.15) {
-                    red++;
+                    zones[zone * 2]++;
                 } else if (g > 100 && g > r * 1.25 && g > b * 1.15) {
-                    green++;
+                    zones[zone * 2 + 1]++;
                 }
             }
         }
-        return new int[]{red, green};
+        return zones;
     }
 
     private int dp(float value) {
