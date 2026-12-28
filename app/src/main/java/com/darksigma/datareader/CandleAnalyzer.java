@@ -7,11 +7,14 @@ public class CandleAnalyzer {
 
     private static class Result {
         int count;
+        int bodyCount;
         int totalWidth;
         int totalHeight;
+        int totalBodyHeight;
         int latestX;
-        int latestTop;
-        int latestBottom;
+        int latestBodyHeight;
+        int latestUpperWick;
+        int latestLowerWick;
     }
 
     public static String analyze(Bitmap bitmap) {
@@ -25,19 +28,31 @@ public class CandleAnalyzer {
         Result red = detect(bitmap, left, right, top, bottom, true);
         Result green = detect(bitmap, left, right, top, bottom, false);
 
-        return "CANDLE GEOMETRY SCAN\n" +
-            "RED CANDIDATES: " + red.count + "\n" +
-            "GREEN CANDIDATES: " + green.count + "\n" +
-            "RED AVG W/H: " + average(red.totalWidth, red.count) +
-            "/" + average(red.totalHeight, red.count) + "\n" +
-            "GREEN AVG W/H: " + average(green.totalWidth, green.count) +
-            "/" + average(green.totalHeight, green.count) + "\n" +
+        return "2D CANDLE COMPONENT SCAN\n" +
+            "RED COMPONENTS: " + red.count + "\n" +
+            "GREEN COMPONENTS: " + green.count + "\n" +
+            "RED BODY FOUND: " + red.bodyCount + "\n" +
+            "GREEN BODY FOUND: " + green.bodyCount + "\n" +
+            "RED AVG SIZE: " +
+            avg(red.totalWidth, red.count) + "x" +
+            avg(red.totalHeight, red.count) + "\n" +
+            "GREEN AVG SIZE: " +
+            avg(green.totalWidth, green.count) + "x" +
+            avg(green.totalHeight, green.count) + "\n" +
             "RED LAST X: " + red.latestX + "\n" +
             "GREEN LAST X: " + green.latestX + "\n" +
-            "STATUS: GEOMETRY EXPERIMENTAL";
+            "RED BODY/WICKS: " +
+            red.latestBodyHeight + "/" +
+            red.latestUpperWick + "/" +
+            red.latestLowerWick + "\n" +
+            "GREEN BODY/WICKS: " +
+            green.latestBodyHeight + "/" +
+            green.latestUpperWick + "/" +
+            green.latestLowerWick + "\n" +
+            "STATUS: EXPERIMENTAL - OHLC UNVERIFIED";
     }
 
-    private static int average(int total, int count) {
+    private static int avg(int total, int count) {
         return count == 0 ? 0 : total / count;
     }
 
@@ -52,20 +67,16 @@ public class CandleAnalyzer {
         Result result = new Result();
 
         int width = right - left;
-        int[] minY = new int[width];
-        int[] maxY = new int[width];
-        int[] pixels = new int[width];
+        int height = bottom - top;
+        int size = width * height;
 
-        for (int i = 0; i < width; i++) {
-            minY[i] = bottom;
-            maxY[i] = top;
-        }
+        byte[] mask = new byte[size];
+        boolean[] visited = new boolean[size];
+        int[] queue = new int[size];
 
-        for (int x = left; x < right; x++) {
-            int index = x - left;
-
-            for (int y = top; y < bottom; y++) {
-                int color = bitmap.getPixel(x, y);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int color = bitmap.getPixel(left + x, top + y);
                 int r = Color.red(color);
                 int g = Color.green(color);
                 int b = Color.blue(color);
@@ -74,52 +85,110 @@ public class CandleAnalyzer {
                     ? r > 110 && r > g * 1.25 && r > b * 1.15
                     : g > 100 && g > r * 1.25 && g > b * 1.15;
 
-                if (match) {
-                    pixels[index]++;
-                    minY[index] = Math.min(minY[index], y);
-                    maxY[index] = Math.max(maxY[index], y);
-                }
+                if (match) mask[y * width + x] = 1;
             }
         }
 
-        int i = 0;
+        for (int start = 0; start < size; start++) {
+            if (mask[start] == 0 || visited[start]) continue;
 
-        while (i < width) {
-            if (pixels[i] < 2) {
-                i++;
+            int head = 0;
+            int tail = 0;
+            queue[tail++] = start;
+            visited[start] = true;
+
+            int minX = width;
+            int maxX = -1;
+            int minY = height;
+            int maxY = -1;
+            int pixelCount = 0;
+            int[] componentRows = new int[height];
+
+            while (head < tail) {
+                int current = queue[head++];
+                int x = current % width;
+                int y = current / width;
+
+                pixelCount++;
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y);
+                maxY = Math.max(maxY, y);
+                componentRows[y]++;
+
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx == 0 && dy == 0) continue;
+
+                        int nx = x + dx;
+                        int ny = y + dy;
+
+                        if (nx < 0 || nx >= width ||
+                            ny < 0 || ny >= height) continue;
+
+                        int next = ny * width + nx;
+
+                        if (mask[next] != 0 && !visited[next]) {
+                            visited[next] = true;
+                            queue[tail++] = next;
+                        }
+                    }
+                }
+            }
+
+            int componentWidth = maxX - minX + 1;
+            int componentHeight = maxY - minY + 1;
+
+            if (componentWidth < 3 || componentWidth > 24 ||
+                componentHeight < 8 || componentHeight > 180 ||
+                pixelCount < 12) {
                 continue;
             }
 
-            int start = i;
-            int last = i;
-            int highest = minY[i];
-            int lowest = maxY[i];
-            int pixelCount = 0;
-            int activeColumns = 0;
+            result.count++;
+            result.totalWidth += componentWidth;
+            result.totalHeight += componentHeight;
 
-            while (i < width && pixels[i] >= 2) {
-                last = i;
-                highest = Math.min(highest, minY[i]);
-                lowest = Math.max(lowest, maxY[i]);
-                pixelCount += pixels[i];
-                activeColumns++;
-                i++;
+            int threshold = Math.max(
+                2, (componentWidth * 35 + 99) / 100
+            );
+
+            int bestStart = -1;
+            int bestEnd = -1;
+            int bestLength = 0;
+            int runStart = -1;
+
+            for (int y = minY; y <= maxY + 1; y++) {
+                boolean dense = y <= maxY &&
+                    componentRows[y] >= threshold;
+
+                if (dense && runStart == -1) {
+                    runStart = y;
+                } else if (!dense && runStart != -1) {
+                    int runLength = y - runStart;
+
+                    if (runLength > bestLength) {
+                        bestLength = runLength;
+                        bestStart = runStart;
+                        bestEnd = y - 1;
+                    }
+
+                    runStart = -1;
+                }
             }
 
-            int candleWidth = last - start + 1;
-            int candleHeight = lowest - highest + 1;
+            if (bestLength >= 3) {
+                result.bodyCount++;
+                result.totalBodyHeight += bestLength;
 
-            if (candleWidth >= 3 && candleWidth <= 20
-                && candleHeight >= 8 && candleHeight <= 180
-                && activeColumns >= 3 && pixelCount >= 10) {
-
-                result.count++;
-                result.totalWidth += candleWidth;
-                result.totalHeight += candleHeight;
-                result.latestX = left + last;
-                result.latestTop = highest;
-                result.latestBottom = lowest;
+                if (left + maxX >= result.latestX) {
+                    result.latestX = left + maxX;
+                    result.latestBodyHeight = bestLength;
+                    result.latestUpperWick = bestStart - minY;
+                    result.latestLowerWick = maxY - bestEnd;
+                }
             }
+
         }
 
         return result;
