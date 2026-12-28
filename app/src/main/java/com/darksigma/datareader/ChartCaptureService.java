@@ -209,7 +209,11 @@ public class ChartCaptureService extends Service {
             );
             String centerHex = String.format("#%06X", centerColor & 0xFFFFFF);
 
+            int[] colors = countChartColors(cropped);
+
             showScanResult(
+                "RED PIXELS: " + colors[0] + "\n" +
+                "GREEN PIXELS: " + colors[1] + "\n" +
                 "CENTER PIXEL: " + centerHex + "\n" +
                 "CHART FRAME SAVED\n" +
                 image.getWidth() + " x " + image.getHeight() +
@@ -229,6 +233,32 @@ public class ChartCaptureService extends Service {
             if (cropped != null && cropped != padded) cropped.recycle();
             if (padded != null) padded.recycle();
         }
+    }
+
+    private int[] countChartColors(Bitmap bitmap) {
+        int red = 0;
+        int green = 0;
+
+        int left = bitmap.getWidth() / 20;
+        int right = bitmap.getWidth() * 19 / 20;
+        int top = bitmap.getHeight() * 15 / 100;
+        int bottom = bitmap.getHeight() * 80 / 100;
+
+        for (int y = top; y < bottom; y += 2) {
+            for (int x = left; x < right; x += 2) {
+                int color = bitmap.getPixel(x, y);
+                int r = Color.red(color);
+                int g = Color.green(color);
+                int b = Color.blue(color);
+
+                if (r > 110 && r > g * 1.25 && r > b * 1.15) {
+                    red++;
+                } else if (g > 100 && g > r * 1.25 && g > b * 1.15) {
+                    green++;
+                }
+            }
+        }
+        return new int[]{red, green};
     }
 
     private int dp(float value) {
