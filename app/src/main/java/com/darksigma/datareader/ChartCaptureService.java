@@ -209,6 +209,7 @@ public class ChartCaptureService extends Service {
             );
             String centerHex = String.format("#%06X", centerColor & 0xFFFFFF);
 
+            String candleResult = CandleAnalyzer.analyze(cropped);
             int[] zones = countChartColors(cropped);
             int totalRed = 0;
             int totalGreen = 0;
@@ -228,6 +229,7 @@ public class ChartCaptureService extends Service {
                 "RED PIXELS: " + totalRed + "\n" +
                 "GREEN PIXELS: " + totalGreen + "\n" +
                 zoneText +
+                candleResult + "\n" +
                 "CENTER PIXEL: " + centerHex + "\n" +
                 "CHART FRAME SAVED\n" +
                 image.getWidth() + " x " + image.getHeight() +
