@@ -32,6 +32,8 @@ public class ChartCaptureService extends Service {
     private Handler handler;
     private WindowManager windowManager;
     private View floatingButton;
+    private TextView scanResultView;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     public static volatile boolean isCapturing = false;
     public static volatile boolean scanRequested = false;
 
@@ -137,8 +139,9 @@ public class ChartCaptureService extends Service {
                         scanRequested = false;
                         android.util.Log.i(
                             "DARK_SIGMA",
-                            "Scan requested; OHLC extraction engine pending."
+                            "Scan request received; waiting for captured frame."
                         );
+                        showScanResult("FRAME RECEIVED\nOHLC ENGINE NOT READY");
                     }
 
                     long now = System.currentTimeMillis();
@@ -198,7 +201,8 @@ public class ChartCaptureService extends Service {
 
         button.setOnClickListener(v -> {
             requestScan();
-            updateNotification("DS tapped - scan requested; OHLC engine pending");
+            showScanResult("SCAN REQUESTED\nWAITING FOR FRAME");
+            updateNotification("DS tapped - scan requested");
         });
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
@@ -216,9 +220,45 @@ public class ChartCaptureService extends Service {
         try {
             windowManager.addView(button, params);
             floatingButton = button;
+
+            scanResultView = new TextView(this);
+            scanResultView.setText("DS READY");
+            scanResultView.setTextColor(Color.WHITE);
+            scanResultView.setTextSize(12);
+            scanResultView.setGravity(Gravity.CENTER);
+            scanResultView.setPadding(dp(10), dp(8), dp(10), dp(8));
+
+            GradientDrawable resultBg = new GradientDrawable();
+            resultBg.setColor(Color.rgb(15, 25, 22));
+            resultBg.setCornerRadius(dp(8));
+            resultBg.setStroke(dp(1), Color.rgb(0, 255, 130));
+            scanResultView.setBackground(resultBg);
+
+            WindowManager.LayoutParams resultParams =
+                new WindowManager.LayoutParams(
+                    dp(190),
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    PixelFormat.TRANSLUCENT
+                );
+            resultParams.gravity = Gravity.TOP | Gravity.END;
+            resultParams.x = dp(8);
+            resultParams.y = dp(245);
+            windowManager.addView(scanResultView, resultParams);
         } catch (Exception e) {
             android.util.Log.e("DARK_SIGMA", "Overlay creation failed", e);
         }
+    }
+
+    private void showScanResult(String message) {
+        mainHandler.post(() -> {
+            if (scanResultView != null) {
+                scanResultView.setText(message);
+                scanResultView.setVisibility(View.VISIBLE);
+            }
+        });
     }
 
     private void createChannel() {
@@ -265,6 +305,12 @@ public class ChartCaptureService extends Service {
                 windowManager.removeView(floatingButton);
             } catch (Exception ignored) {}
             floatingButton = null;
+        }
+        if (scanResultView != null && windowManager != null) {
+            try {
+                windowManager.removeView(scanResultView);
+            } catch (Exception ignored) {}
+            scanResultView = null;
         }
         if (display != null) display.release();
         if (reader != null) reader.close();
