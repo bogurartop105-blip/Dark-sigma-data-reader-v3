@@ -4,6 +4,12 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
 import android.graphics.PixelFormat;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.TextView;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.Image;
@@ -24,6 +30,8 @@ public class ChartCaptureService extends Service {
     private ImageReader reader;
     private HandlerThread worker;
     private Handler handler;
+    private WindowManager windowManager;
+    private View floatingButton;
     public static volatile boolean isCapturing = false;
     public static volatile boolean scanRequested = false;
 
@@ -161,7 +169,56 @@ public class ChartCaptureService extends Service {
         );
 
         isCapturing = true;
+        createFloatingButton();
         updateNotification("Live chart capture active");
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void createFloatingButton() {
+        if (!Settings.canDrawOverlays(this) || floatingButton != null) return;
+
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+
+        TextView button = new TextView(this);
+        button.setText("DS");
+        button.setTextColor(Color.BLACK);
+        button.setTextSize(19);
+        button.setTypeface(null, android.graphics.Typeface.BOLD);
+        button.setGravity(Gravity.CENTER);
+        button.setElevation(dp(8));
+
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.OVAL);
+        shape.setColor(Color.rgb(0, 255, 130));
+        shape.setStroke(dp(3), Color.WHITE);
+        button.setBackground(shape);
+
+        button.setOnClickListener(v -> {
+            requestScan();
+            updateNotification("DS tapped - scan requested; OHLC engine pending");
+        });
+
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+            dp(58),
+            dp(58),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        );
+        params.gravity = Gravity.TOP | Gravity.END;
+        params.x = dp(18);
+        params.y = dp(180);
+
+        try {
+            windowManager.addView(button, params);
+            floatingButton = button;
+        } catch (Exception e) {
+            android.util.Log.e("DARK_SIGMA", "Overlay creation failed", e);
+        }
     }
 
     private void createChannel() {
@@ -203,6 +260,12 @@ public class ChartCaptureService extends Service {
     public void onDestroy() {
         isCapturing = false;
         scanRequested = false;
+        if (floatingButton != null && windowManager != null) {
+            try {
+                windowManager.removeView(floatingButton);
+            } catch (Exception ignored) {}
+            floatingButton = null;
+        }
         if (display != null) display.release();
         if (reader != null) reader.close();
 

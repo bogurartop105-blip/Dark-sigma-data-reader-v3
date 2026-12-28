@@ -2,6 +2,8 @@ package com.darksigma.datareader;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
 import android.media.projection.MediaProjectionManager;
 import android.os.Bundle;
 import android.graphics.Color;
@@ -12,6 +14,7 @@ import android.widget.*;
 public class MainActivity extends Activity {
 
     private static final int CAPTURE_REQUEST = 501;
+    private static final int OVERLAY_REQUEST = 500;
     private TextView status;
     private int minutes = 1;
 
@@ -64,9 +67,16 @@ public class MainActivity extends Activity {
         Button start = new Button(this);
         start.setText("START LIVE CHART CAPTURE");
         start.setOnClickListener(v -> {
-            MediaProjectionManager manager =
-                (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
-            startActivityForResult(manager.createScreenCaptureIntent(), CAPTURE_REQUEST);
+            if (!Settings.canDrawOverlays(this)) {
+                status.setText("ALLOW DISPLAY OVER OTHER APPS");
+                Intent overlay = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())
+                );
+                startActivityForResult(overlay, OVERLAY_REQUEST);
+            } else {
+                beginCapturePermission();
+            }
         });
         root.addView(start);
 
@@ -99,6 +109,14 @@ public class MainActivity extends Activity {
         add(root, "SIGNAL ENGINE: NOT STARTED", 12, Color.YELLOW);
     }
 
+    private void beginCapturePermission() {
+        MediaProjectionManager manager =
+            (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+        startActivityForResult(
+            manager.createScreenCaptureIntent(), CAPTURE_REQUEST
+        );
+    }
+
     private TextView add(LinearLayout root, String value, int size, int color) {
         TextView t = new TextView(this);
         t.setText(value);
@@ -114,6 +132,15 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
 
+        if (request == OVERLAY_REQUEST) {
+            if (Settings.canDrawOverlays(this)) {
+                status.setText("OVERLAY ALLOWED - REQUESTING SCREEN CAPTURE");
+                beginCapturePermission();
+            } else {
+                status.setText("OVERLAY PERMISSION DENIED");
+            }
+            return;
+        }
         if (request == CAPTURE_REQUEST) {
             if (result == RESULT_OK && data != null) {
                 Intent service = new Intent(this, ChartCaptureService.class);
