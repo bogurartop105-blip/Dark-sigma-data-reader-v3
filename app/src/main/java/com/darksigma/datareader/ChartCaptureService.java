@@ -24,6 +24,13 @@ public class ChartCaptureService extends Service {
     private ImageReader reader;
     private HandlerThread worker;
     private Handler handler;
+    public static volatile boolean isCapturing = false;
+    public static volatile boolean scanRequested = false;
+
+    public static void requestScan() {
+        scanRequested = true;
+    }
+
     private int frameCount = 0;
     private long lastNotice = 0;
 
@@ -118,6 +125,14 @@ public class ChartCaptureService extends Service {
                 if (image != null) {
                     frameCount++;
 
+                    if (scanRequested) {
+                        scanRequested = false;
+                        android.util.Log.i(
+                            "DARK_SIGMA",
+                            "Scan requested; OHLC extraction engine pending."
+                        );
+                    }
+
                     long now = System.currentTimeMillis();
                     if (now - lastNotice >= 3000) {
                         lastNotice = now;
@@ -145,7 +160,7 @@ public class ChartCaptureService extends Service {
             handler
         );
 
-        updateNotification("Live chart capture active");
+        isCapturing = true;\n        updateNotification("Live chart capture active");
     }
 
     private void createChannel() {
@@ -184,7 +199,7 @@ public class ChartCaptureService extends Service {
     }
 
     @Override
-    public void onDestroy() {
+    public void onDestroy() {\n        isCapturing = false;\n        scanRequested = false;
         if (display != null) display.release();
         if (reader != null) reader.close();
 

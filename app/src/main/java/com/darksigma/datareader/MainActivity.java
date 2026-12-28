@@ -78,6 +78,22 @@ public class MainActivity extends Activity {
         });
         root.addView(stop);
 
+        Button signal = new Button(this);
+        signal.setText("DS SIGNAL");
+        signal.setTextSize(18);
+        signal.setOnClickListener(v -> {
+            if (!ChartCaptureService.isCapturing) {
+                status.setText("START LIVE CHART CAPTURE FIRST");
+                return;
+            }
+
+            ChartCaptureService.requestScan();
+            status.setText(
+                "LIVE SCAN REQUESTED - OHLC ENGINE PENDING"
+            );
+        });
+        root.addView(signal);
+
         add(root, "", 10, Color.WHITE);
         add(root, "SYSTEM: WAITING FOR PERMISSION", 12, 0xff00dd88);
         add(root, "SIGNAL ENGINE: NOT STARTED", 12, Color.YELLOW);
