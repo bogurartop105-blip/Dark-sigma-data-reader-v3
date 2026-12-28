@@ -16,6 +16,10 @@ public class CandleAnalyzer {
         int latestBodyWidth;
         int latestUpperWick;
         int latestLowerWick;
+        int latestOpenY;
+        int latestCloseY;
+        int latestHighY;
+        int latestLowY;
     }
 
     public static String analyze(Bitmap bitmap) {
@@ -54,7 +58,9 @@ public class CandleAnalyzer {
             "GREEN WICKS U/L: " +
             green.latestUpperWick + "/" +
             green.latestLowerWick + "\n" +
-            "STATUS: EXPERIMENTAL - OHLC UNVERIFIED";
+            "OHLC PIXEL Y (OPEN/CLOSE): " + red.latestOpenY + "/" + red.latestCloseY + " | " + green.latestOpenY + "/" + green.latestCloseY + "\n" +
+            "HIGH/LOW PIXEL Y: " + red.latestHighY + "/" + red.latestLowY + " | " + green.latestHighY + "/" + green.latestLowY + "\n" +
+            "STATUS: PIXEL OHLC - PRICE NOT CALIBRATED";
     }
 
     private static int avg(int total, int count) {
@@ -220,7 +226,12 @@ public class CandleAnalyzer {
                 }
             }
 
-            if (bestLength >= 4 && bestLength * 100 >= componentHeight * 12) {
+            int minimumBodyHeight = Math.max(6, componentHeight * 18 / 100);
+            int minimumBodyWidth = Math.max(3, componentWidth * 50 / 100);
+
+            if (bestLength >= minimumBodyHeight &&
+                bestLength * 100 >= componentHeight * 18 &&
+                bestBodyWidth >= minimumBodyWidth) {
                 result.bodyCount++;
                 result.totalBodyHeight += bestLength;
 
@@ -258,6 +269,11 @@ public class CandleAnalyzer {
 
                     result.latestUpperWick = upperWick;
                     result.latestLowerWick = lowerWick;
+
+                    result.latestHighY = top + minY;
+                    result.latestLowY = top + maxY;
+                    result.latestOpenY = top + (findRed ? bestStart : bestEnd);
+                    result.latestCloseY = top + (findRed ? bestEnd : bestStart);
                 }
             }
 
