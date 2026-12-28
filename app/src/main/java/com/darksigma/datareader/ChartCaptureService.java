@@ -12,6 +12,7 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
 import android.hardware.display.DisplayManager;
@@ -247,12 +248,6 @@ public class ChartCaptureService extends Service {
         shape.setStroke(dp(3), Color.WHITE);
         button.setBackground(shape);
 
-        button.setOnClickListener(v -> {
-            requestScan();
-            showScanResult("SCAN REQUESTED\nWAITING FOR FRAME");
-            updateNotification("DS tapped - scan requested");
-        });
-
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
             dp(58),
             dp(58),
@@ -262,8 +257,63 @@ public class ChartCaptureService extends Service {
             PixelFormat.TRANSLUCENT
         );
         params.gravity = Gravity.TOP | Gravity.END;
-        params.x = dp(18);
-        params.y = dp(180);
+
+        android.content.SharedPreferences positionPrefs =
+            getSharedPreferences("ds_overlay_position", MODE_PRIVATE);
+        params.x = positionPrefs.getInt("x", dp(18));
+        params.y = positionPrefs.getInt("y", dp(180));
+
+        final int[] startPosition = new int[2];
+        final float[] touchStart = new float[2];
+        final boolean[] dragging = new boolean[1];
+
+        button.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    startPosition[0] = params.x;
+                    startPosition[1] = params.y;
+                    touchStart[0] = event.getRawX();
+                    touchStart[1] = event.getRawY();
+                    dragging[0] = false;
+                    return true;
+
+                case MotionEvent.ACTION_MOVE:
+                    float dx = event.getRawX() - touchStart[0];
+                    float dy = event.getRawY() - touchStart[1];
+
+                    if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) {
+                        dragging[0] = true;
+                    }
+
+                    if (dragging[0]) {
+                        params.x = Math.max(0, startPosition[0] - (int) dx);
+                        params.y = Math.max(0, startPosition[1] + (int) dy);
+                        try {
+                            windowManager.updateViewLayout(button, params);
+                        } catch (Exception e) {
+                            android.util.Log.e("DARK_SIGMA", "DS drag failed", e);
+                        }
+                    }
+                    return true;
+
+                case MotionEvent.ACTION_UP:
+                    positionPrefs.edit().putInt("x", params.x)
+                        .putInt("y", params.y).apply();
+
+                    if (!dragging[0]) {
+                        requestScan();
+                        showScanResult("SCAN REQUESTED\nWAITING FOR FRAME");
+                        updateNotification("DS tapped - scan requested");
+                    }
+                    return true;
+
+                case MotionEvent.ACTION_CANCEL:
+                    positionPrefs.edit().putInt("x", params.x)
+                        .putInt("y", params.y).apply();
+                    return true;
+            }
+            return true;
+        });
 
         try {
             windowManager.addView(button, params);
