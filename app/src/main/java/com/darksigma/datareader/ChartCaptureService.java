@@ -204,7 +204,13 @@ public class ChartCaptureService extends Service {
                 stream.flush();
             }
 
+            int centerColor = cropped.getPixel(
+                cropped.getWidth() / 2, cropped.getHeight() / 2
+            );
+            String centerHex = String.format("#%06X", centerColor & 0xFFFFFF);
+
             showScanResult(
+                "CENTER PIXEL: " + centerHex + "\n" +
                 "CHART FRAME SAVED\n" +
                 image.getWidth() + " x " + image.getHeight() +
                 "\nIMAGE READY - OHLC PENDING"
