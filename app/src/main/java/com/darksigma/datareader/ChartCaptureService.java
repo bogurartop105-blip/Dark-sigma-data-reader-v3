@@ -160,7 +160,8 @@ public class ChartCaptureService extends Service {
             handler
         );
 
-        isCapturing = true;\n        updateNotification("Live chart capture active");
+        isCapturing = true;
+        updateNotification("Live chart capture active");
     }
 
     private void createChannel() {
@@ -199,7 +200,9 @@ public class ChartCaptureService extends Service {
     }
 
     @Override
-    public void onDestroy() {\n        isCapturing = false;\n        scanRequested = false;
+    public void onDestroy() {
+        isCapturing = false;
+        scanRequested = false;
         if (display != null) display.release();
         if (reader != null) reader.close();
 
