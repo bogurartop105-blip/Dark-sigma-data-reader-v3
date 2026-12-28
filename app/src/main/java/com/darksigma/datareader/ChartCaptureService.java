@@ -4,6 +4,10 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
 import android.graphics.PixelFormat;
+import android.graphics.Bitmap;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.ByteBuffer;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
@@ -137,11 +141,7 @@ public class ChartCaptureService extends Service {
 
                     if (scanRequested) {
                         scanRequested = false;
-                        android.util.Log.i(
-                            "DARK_SIGMA",
-                            "Scan request received; waiting for captured frame."
-                        );
-                        showScanResult("FRAME RECEIVED\nOHLC ENGINE NOT READY");
+                        saveScanFrame(image);
                     }
 
                     long now = System.currentTimeMillis();
@@ -174,6 +174,54 @@ public class ChartCaptureService extends Service {
         isCapturing = true;
         createFloatingButton();
         updateNotification("Live chart capture active");
+    }
+
+    private void saveScanFrame(Image image) {
+        Bitmap padded = null;
+        Bitmap cropped = null;
+
+        try {
+            Image.Plane plane = image.getPlanes()[0];
+            ByteBuffer buffer = plane.getBuffer();
+            int pixelStride = plane.getPixelStride();
+            int rowStride = plane.getRowStride();
+            int paddedWidth = rowStride / pixelStride;
+
+            padded = Bitmap.createBitmap(
+                paddedWidth, image.getHeight(), Bitmap.Config.ARGB_8888
+            );
+            buffer.rewind();
+            padded.copyPixelsFromBuffer(buffer);
+
+            cropped = Bitmap.createBitmap(
+                padded, 0, 0, image.getWidth(), image.getHeight()
+            );
+
+            File output = new File(getFilesDir(), "latest_chart_scan.png");
+            try (FileOutputStream stream = new FileOutputStream(output)) {
+                cropped.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                stream.flush();
+            }
+
+            showScanResult(
+                "CHART FRAME SAVED\n" +
+                image.getWidth() + " x " + image.getHeight() +
+                "\nIMAGE READY - OHLC PENDING"
+            );
+            updateNotification("Chart frame saved for analysis");
+
+            android.util.Log.i(
+                "DARK_SIGMA",
+                "Scan frame saved: " + output.getAbsolutePath()
+            );
+
+        } catch (Exception e) {
+            showScanResult("FRAME SAVE FAILED\n" + e.getMessage());
+            android.util.Log.e("DARK_SIGMA", "Frame save failed", e);
+        } finally {
+            if (cropped != null && cropped != padded) cropped.recycle();
+            if (padded != null) padded.recycle();
+        }
     }
 
     private int dp(float value) {
