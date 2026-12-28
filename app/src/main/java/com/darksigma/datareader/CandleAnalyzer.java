@@ -168,6 +168,7 @@ public class CandleAnalyzer {
             int bestStart = -1;
             int bestEnd = -1;
             int bestLength = 0;
+            int bestBodyWidth = 0;
             int runStart = -1;
 
             for (int y = minY; y <= maxY + 1; y++) {
@@ -185,6 +186,19 @@ public class CandleAnalyzer {
                         bestLength = runLength;
                         bestStart = runStart;
                         bestEnd = y - 1;
+
+                        int widthTotal = 0;
+                        int rowsMeasured = 0;
+                        for (int bodyY = runStart; bodyY < y; bodyY++) {
+                            int rowWidth =
+                                rowMaxX[bodyY] - rowMinX[bodyY] + 1;
+                            if (rowWidth > 0) {
+                                widthTotal += rowWidth;
+                                rowsMeasured++;
+                            }
+                        }
+                        bestBodyWidth = rowsMeasured == 0
+                            ? 0 : widthTotal / rowsMeasured;
                     }
 
                     runStart = -1;
@@ -199,22 +213,22 @@ public class CandleAnalyzer {
                     result.latestX = left + maxX;
                     result.latestBodyHeight = bestLength;
 
-                    int bodyWidthTotal = 0;
-                    int bodyRowsMeasured = 0;
+                    result.latestBodyWidth = bestBodyWidth;
 
-                    for (int bodyY = bestStart; bodyY <= bestEnd; bodyY++) {
-                        int rowWidth = rowMaxX[bodyY] - rowMinX[bodyY] + 1;
-                        if (rowWidth > 0) {
-                            bodyWidthTotal += rowWidth;
-                            bodyRowsMeasured++;
-                        }
+                    int upperWick = 0;
+                    for (int wickY = bestStart - 1; wickY >= minY; wickY--) {
+                        if (componentRows[wickY] <= 0) break;
+                        upperWick++;
                     }
 
-                    result.latestBodyWidth = bodyRowsMeasured == 0
-                        ? 0 : bodyWidthTotal / bodyRowsMeasured;
+                    int lowerWick = 0;
+                    for (int wickY = bestEnd + 1; wickY <= maxY; wickY++) {
+                        if (componentRows[wickY] <= 0) break;
+                        lowerWick++;
+                    }
 
-                    result.latestUpperWick = bestStart - minY;
-                    result.latestLowerWick = maxY - bestEnd;
+                    result.latestUpperWick = upperWick;
+                    result.latestLowerWick = lowerWick;
                 }
             }
 
