@@ -83,6 +83,8 @@ public class CandleAnalyzer {
 
         byte[] mask = new byte[size];
         boolean[] visited = new boolean[size];
+        int[] labels = new int[size];
+        int nextComponentId = 1;
         int[] queue = new int[size];
 
         for (int y = 0; y < height; y++) {
@@ -103,10 +105,12 @@ public class CandleAnalyzer {
         for (int start = 0; start < size; start++) {
             if (mask[start] == 0 || visited[start]) continue;
 
+            int componentId = nextComponentId++;
             int head = 0;
             int tail = 0;
             queue[tail++] = start;
             visited[start] = true;
+            labels[start] = componentId;
 
             int minX = width;
             int maxX = -1;
@@ -148,6 +152,7 @@ public class CandleAnalyzer {
 
                         if (mask[next] != 0 && !visited[next]) {
                             visited[next] = true;
+                            labels[next] = componentId;
                             queue[tail++] = next;
                         }
                     }
@@ -245,7 +250,7 @@ public class CandleAnalyzer {
                     for (int wickY = bestStart - 1; wickY >= minY; wickY--) {
                         boolean connected = false;
                         for (int wickX = bestBodyMinX; wickX <= bestBodyMaxX; wickX++) {
-                            if (mask[wickY * width + wickX] != 0) {
+                            if (labels[wickY * width + wickX] == componentId) {
                                 connected = true;
                                 break;
                             }
@@ -258,7 +263,7 @@ public class CandleAnalyzer {
                     for (int wickY = bestEnd + 1; wickY <= maxY; wickY++) {
                         boolean connected = false;
                         for (int wickX = bestBodyMinX; wickX <= bestBodyMaxX; wickX++) {
-                            if (mask[wickY * width + wickX] != 0) {
+                            if (labels[wickY * width + wickX] == componentId) {
                                 connected = true;
                                 break;
                             }
